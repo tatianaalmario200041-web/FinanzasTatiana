@@ -1,4 +1,6 @@
 import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 st.set_page_config(
@@ -12,589 +14,269 @@ st.markdown(
     """
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap');
-    
+
     html, body, [class*="css"] {
         font-family: 'Montserrat', sans-serif;
-        font-size: 16px; /* Letras más grandes para mejor visualización */
+        font-size: 15px;
         color: #3E2723;
     }
-    
+
     .block-container {
         padding-top: 1rem !important;
         padding-bottom: 3rem !important;
         max-width: 96% !important;
-        padding-left: 1.5rem !important;
-        padding-right: 1.5rem !important;
     }
-    
+
     .main {
-        background: linear-gradient(135deg, #F3E5F5 0%, #E1BEE7 50%, #CE93D8 100%);
+        background: linear-gradient(135deg, #FCE4EC 0%, #F3E5F5 50%, #E1BEE7 100%);
     }
-    
+
     .header-container {
         text-align: center;
-        background: linear-gradient(135deg, #7B1FA2 0%, #8E24AA 50%, #C2185B 100%);
-        padding: 16px;
+        background: linear-gradient(135deg, #7B1FA2 0%, #9C27B0 55%, #C2185B 100%);
+        padding: 18px;
         border-radius: 16px;
-        border: 2px solid #F3E5F5;
-        box-shadow: 0 6px 20px rgba(123, 31, 162, 0.35);
-        margin-bottom: 15px;
+        border: 2px solid #F8BBD0;
+        box-shadow: 0 6px 20px rgba(123, 31, 162, 0.30);
+        margin-bottom: 16px;
     }
-    
+
     .header-title {
         font-weight: 900;
-        font-size: 2rem;
+        font-size: 1.9rem;
         color: #FFFFFF;
         margin: 0;
     }
 
-    /* ESTILO PARA FIJAR EL PANEL SUPERIOR */
-    .sticky-panel {
-        position: sticky;
-        top: 0;
-        z-index: 999;
-        background: linear-gradient(135deg, #F3E5F5 0%, #E1BEE7 100%);
-        padding-top: 10px;
-        padding-bottom: 10px;
-        border-bottom: 2px solid #BA68C8;
-    }
-
     .card-resumen {
-        background-color: rgba(255, 255, 255, 0.98);
-        padding: 15px;
+        background-color: rgba(255, 255, 255, 0.96);
+        padding: 14px;
         border-radius: 14px;
         border: 2px solid #BA68C8;
         text-align: center;
-        box-shadow: 0 4px 12px rgba(123, 31, 162, 0.2);
+        box-shadow: 0 4px 12px rgba(123, 31, 162, 0.16);
     }
-    
+
     .tabla-header {
         font-weight: 800;
         color: #4A148C;
-        font-size: 16px;
+        font-size: 14px;
         text-transform: uppercase;
-        padding-bottom: 8px;
-        border-bottom: 2.5px solid #BA68C8;
+        padding-bottom: 6px;
+        border-bottom: 2px solid #BA68C8;
         margin-bottom: 8px;
     }
     </style>
-""",
+    """,
     unsafe_allow_html=True,
 )
 
 
-def formato_COP(valor):
-  if valor < 0:
-    return f"- $ {abs(valor):,.0f}".replace(",", ".")
-  return f"$ {valor:,.0f}".replace(",", ".")
+def formato_cop(valor: float) -> str:
+    if valor < 0:
+        return f"- $ {abs(valor):,.0f}".replace(",", ".")
+    return f"$ {valor:,.0f}".replace(",", ".")
 
 
-# TÍTULO PRINCIPAL
 st.markdown(
     """
     <div class="header-container">
-        <h1 class="header-title">🌸 Tabla Maestra Definitiva - Finanzas Tatis 🌸</h1>
-        <p style="color: #F3E5F5; margin: 4px 0 0 0; font-weight: 700; font-size: 1rem;">Control milimétrico, entradas, salidas y saldo real al instante</p>
+        <h1 class="header-title">🌸 Finanzas Tatis — Control Mensual y Gráficos 🌸</h1>
+        <p style="color: #FCE4EC; margin: 4px 0 0 0; font-weight: 600; font-size: 0.95rem;">
+            Visualización mensual, días de pago, compromisos y saldo real
+        </p>
     </div>
-""",
+    """,
     unsafe_allow_html=True,
 )
 
-# INICIALIZAR MOVIMIENTOS EN SESSION STATE
-if "movimientos" not in st.session_state:
-  st.session_state.movimientos = [
-      {
-          "id": 1,
-          "fecha": "Oct 28",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Efectivo en mano actual",
-          "tipo": "Disponible",
-          "entrada": 100000.0,
-          "salida": 0.0,
-          "hecho": True,
-      },
-      {
-          "id": 2,
-          "fecha": "Oct 30",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Entrada de efectivo Gerardo",
-          "tipo": "Ingreso",
-          "entrada": 900000.0,
-          "salida": 0.0,
-          "hecho": False,
-      },
-      {
-          "id": 3,
-          "fecha": "Oct 30",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Entrada de efectivo Karen",
-          "tipo": "Ingreso",
-          "entrada": 880000.0,
-          "salida": 0.0,
-          "hecho": False,
-      },
-      {
-          "id": 4,
-          "fecha": "Oct 30",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Pago neto a Cristian",
-          "tipo": "Salida",
-          "entrada": 0.0,
-          "salida": 308000.0,
-          "hecho": False,
-      },
-      {
-          "id": 5,
-          "fecha": "Oct 30",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Saldo pendiente Nicolás (Base)",
-          "tipo": "Salida",
-          "entrada": 0.0,
-          "salida": 60000.0,
-          "hecho": False,
-      },
-      {
-          "id": 6,
-          "fecha": "Oct 30",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Addi - Alkosto / Televisor (De Cristian)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 286000.0,
-          "hecho": False,
-      },
-      {
-          "id": 7,
-          "fecha": "Oct 30",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Addi - Totto (Cuota 3 de 5 - Faltan 2)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 68370.0,
-          "hecho": False,
-      },
-      {
-          "id": 8,
-          "fecha": "Oct 30",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Addi - Puntos Colombia (Cuota 8 de 9 - Faltan 2)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 68370.0,
-          "hecho": False,
-      },
-      {
-          "id": 9,
-          "fecha": "Oct 31",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Salario quincenal (Est. aprox.)",
-          "tipo": "Ingreso",
-          "entrada": 1194000.0,
-          "salida": 0.0,
-          "hecho": False,
-      },
-      {
-          "id": 10,
-          "fecha": "Oct 31",
-          "quincena": "Oct 30 (Cierre Mes)",
-          "concepto": "Última cuota de Camilo (¡Liquidado!)",
-          "tipo": "Logro",
-          "entrada": 0.0,
-          "salida": 373500.0,
-          "hecho": False,
-      },
-      {
-          "id": 11,
-          "fecha": "Nov 3",
-          "quincena": "Noviembre (Martes Nicolás)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 360000.0,
-          "hecho": False,
-          "concepto": "1.ª Cuota Martes Nicolás",
-      },
-      {
-          "id": 12,
-          "fecha": "Nov 10",
-          "quincena": "Noviembre (Martes Nicolás)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 360000.0,
-          "hecho": False,
-          "concepto": "2.ª Cuota Martes Nicolás",
-      },
-      {
-          "id": 13,
-          "fecha": "Nov 10",
-          "quincena": "Noviembre (Mitad/Gas)",
-          "tipo": "Fuerte",
-          "entrada": 0.0,
-          "salida": 800000.0,
-          "hecho": False,
-          "concepto": "Factura del Gas (Completa)",
-      },
-      {
-          "id": 14,
-          "fecha": "Nov 10",
-          "quincena": "Noviembre (Mitad/Gas)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 160000.0,
-          "hecho": False,
-          "concepto": "Cuota Tarjeta de Crédito (TC)",
-      },
-      {
-          "id": 15,
-          "fecha": "Nov 15",
-          "quincena": "Noviembre 15 (Quincena Fuerte)",
-          "tipo": "Rescate",
-          "entrada": 1500000.0,
-          "salida": 0.0,
-          "hecho": False,
-          "concepto": "Desembolso Préstamo de Nómina (Moderline)",
-      },
-      {
-          "id": 16,
-          "fecha": "Nov 15",
-          "quincena": "Noviembre 15 (Quincena Fuerte)",
-          "tipo": "Ingreso",
-          "entrada": 1194000.0,
-          "salida": 0.0,
-          "hecho": False,
-          "concepto": "Salario Quincenal Regular",
-      },
-      {
-          "id": 17,
-          "fecha": "Nov 15",
-          "quincena": "Noviembre 15 (Quincena Fuerte)",
-          "tipo": "Logro",
-          "entrada": 0.0,
-          "salida": 1000000.0,
-          "hecho": False,
-          "concepto": "Pago total deuda Alexa (¡Paz y Salvo!)",
-      },
-      {
-          "id": 18,
-          "fecha": "Nov 15",
-          "quincena": "Noviembre 15 (Quincena Fuerte)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 39413.0,
-          "hecho": False,
-          "concepto": "Sistecredito - Vestido (Cuota final)",
-      },
-      {
-          "id": 19,
-          "fecha": "Nov 15",
-          "quincena": "Noviembre 15 (Quincena Fuerte)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 59599.0,
-          "hecho": False,
-          "concepto": "Sistecredito - Sudadera (Cuota final)",
-      },
-      {
-          "id": 20,
-          "fecha": "Nov 15",
-          "quincena": "Noviembre 15 (Quincena Fuerte)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 66051.0,
-          "hecho": False,
-          "concepto": "Sistecredito - Maleta Totto (Cuota final)",
-      },
-      {
-          "id": 21,
-          "fecha": "Nov 15",
-          "quincena": "Noviembre 15 (Quincena Fuerte)",
-          "tipo": "Reserva",
-          "entrada": 0.0,
-          "salida": 275000.0,
-          "hecho": False,
-          "concepto": "Separación 1.ª Cuota Gerardo (Se aparta desde el 15)",
-      },
-      {
-          "id": 22,
-          "fecha": "Nov 17",
-          "quincena": "Noviembre (Martes Nicolás)",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 360000.0,
-          "hecho": False,
-          "concepto": "3.ª Cuota Martes Nicolás",
-      },
-      {
-          "id": 23,
-          "fecha": "Nov 24",
-          "quincena": "Noviembre (Martes Nicolás)",
-          "tipo": "Logro",
-          "entrada": 0.0,
-          "salida": 360000.0,
-          "hecho": False,
-          "concepto": "4.ª Cuota Martes Nicolás (Final)",
-      },
-      {
-          "id": 24,
-          "fecha": "Nov 25",
-          "quincena": "Noviembre 30 (Fin de Mes)",
-          "tipo": "Pagado",
-          "entrada": 0.0,
-          "salida": 0.0,
-          "hecho": False,
-          "concepto": "Pago de la 1.ª Cuota Gerardo (Con lo separado el 15)",
-      },
-      {
-          "id": 25,
-          "fecha": "Nov 30",
-          "quincena": "Noviembre 30 (Fin de Mes)",
-          "tipo": "Ingreso",
-          "entrada": 1194000.0,
-          "salida": 0.0,
-          "hecho": False,
-          "concepto": "Salario Quincenal Regular",
-      },
-      {
-          "id": 26,
-          "fecha": "Dic 10",
-          "quincena": "Diciembre",
-          "tipo": "Deuda",
-          "entrada": 0.0,
-          "salida": 275000.0,
-          "hecho": False,
-          "concepto": "2.ª Cuota Gerardo",
-      },
-      {
-          "id": 27,
-          "fecha": "Dic 15",
-          "quincena": "Diciembre",
-          "tipo": "Ingreso",
-          "entrada": 1194000.0,
-          "salida": 0.0,
-          "hecho": False,
-          "concepto": "Salario Quincenal Regular",
-      },
-      {
-          "id": 28,
-          "fecha": "Dic 15",
-          "quincena": "Diciembre",
-          "tipo": "Reserva",
-          "entrada": 0.0,
-          "salida": 275000.0,
-          "hecho": False,
-          "concepto": "Separación 3.ª Cuota Gerardo (Se aparta desde el 15)",
-      },
-      {
-          "id": 29,
-          "fecha": "Dic 25",
-          "quincena": "Diciembre",
-          "tipo": "Pagado",
-          "entrada": 0.0,
-          "salida": 0.0,
-          "hecho": False,
-          "concepto": "3.ª Cuota Gerardo (Con lo separado el 15)",
-      },
-      {
-          "id": 30,
-          "fecha": "Dic 30",
-          "quincena": "Diciembre",
-          "tipo": "Ingreso",
-          "entrada": 1194000.0,
-          "salida": 0.0,
-          "hecho": False,
-          "concepto": "Salario Quincenal Regular",
-      },
-      {
-          "id": 31,
-          "fecha": "Ene 10",
-          "quincena": "Diciembre",
-          "tipo": "Logro",
-          "entrada": 0.0,
-          "salida": 275000.0,
-          "hecho": False,
-          "concepto": "4.ª Cuota Gerardo (Final)",
-      },
-  ]
+if "movimientos_v2" not in st.session_state:
+    st.session_state.movimientos_v2 = [
+        # --- CIERRE NOVIEMBRE 2026 ---
+        {"id": 1, "fecha": "2026-11-30", "mes": "2026-11 Noviembre", "bloque": "Nov 30 (Cierre)", "concepto": "Saldo disponible actual en cuenta", "categoria": "Caja / Ingresos", "entrada": 300000.0, "salida": 0.0, "hecho": True},
+        {"id": 2, "fecha": "2026-11-30", "mes": "2026-11 Noviembre", "bloque": "Nov 30 (Cierre)", "concepto": "Factura del gas Vanti (pendiente cierre)", "categoria": "Gas / Vanti", "entrada": 0.0, "salida": 810000.0, "hecho": False},
+        {"id": 3, "fecha": "2026-11-30", "mes": "2026-11 Noviembre", "bloque": "Nov 30 (Cierre)", "concepto": "Saldo pendiente Nicolás (cierre nov)", "categoria": "Nicolás", "entrada": 0.0, "salida": 300000.0, "hecho": False},
+        {"id": 4, "fecha": "2026-11-30", "mes": "2026-11 Noviembre", "bloque": "Nov 30 (Cierre)", "concepto": "Tarjeta de Crédito Bancolombia", "categoria": "TC Bancolombia", "entrada": 0.0, "salida": 360000.0, "hecho": False},
+        {"id": 5, "fecha": "2026-11-30", "mes": "2026-11 Noviembre", "bloque": "Nov 30 (Cierre)", "concepto": "Préstamo Brayan (apoyo viaje / pagos)", "categoria": "Brayan", "entrada": 1000000.0, "salida": 0.0, "hecho": False},
+        {"id": 6, "fecha": "2026-11-30", "mes": "2026-11 Noviembre", "bloque": "Nov 30 (Cierre)", "concepto": "Préstamo Nicolás (capital solicitado)", "categoria": "Nicolás", "entrada": 1500000.0, "salida": 0.0, "hecho": False},
 
-# CÁLCULO DINÁMICO DE SALDOS Y TOTALES
-saldo_acumulado = 0.0
-tabla_calculada = []
-total_addi_pendiente = 68370.0 + 68370.0 + 286000.0
-total_sistecredito_pendiente = 39413.0 + 59599.0 + 66051.0
+        # --- DICIEMBRE 2026 (INCLUYE VIAJE SAN ANDRÉS 3-6 DIC) ---
+        {"id": 7, "fecha": "2026-12-03", "mes": "2026-12 Diciembre", "bloque": "Dic 1-14 (Viaje / Semanal)", "concepto": "Presupuesto viaje San Andrés + taxi regreso ($150k)", "categoria": "Viaje San Andrés", "entrada": 0.0, "salida": 1330000.0, "hecho": False},
+        {"id": 8, "fecha": "2026-12-07", "mes": "2026-12 Diciembre", "bloque": "Dic 1-14 (Viaje / Semanal)", "concepto": "Cuota semanal Nicolás (Sem 1)", "categoria": "Nicolás", "entrada": 0.0, "salida": 300000.0, "hecho": False},
+        {"id": 9, "fecha": "2026-12-14", "mes": "2026-12 Diciembre", "bloque": "Dic 1-14 (Viaje / Semanal)", "concepto": "Cuota semanal Nicolás (Sem 2)", "categoria": "Nicolás", "entrada": 0.0, "salida": 300000.0, "hecho": False},
+        {"id": 10, "fecha": "2026-12-15", "mes": "2026-12 Diciembre", "bloque": "Dic 15 (Quincena + Prima)", "concepto": "Salario quincenal", "categoria": "Caja / Ingresos", "entrada": 1100000.0, "salida": 0.0, "hecho": False},
+        {"id": 11, "fecha": "2026-12-15", "mes": "2026-12 Diciembre", "bloque": "Dic 15 (Quincena + Prima)", "concepto": "Prima navideña", "categoria": "Caja / Ingresos", "entrada": 1351600.0, "salida": 0.0, "hecho": False},
+        {"id": 12, "fecha": "2026-12-15", "mes": "2026-12 Diciembre", "bloque": "Dic 15 (Quincena + Prima)", "concepto": "Cuota Camilo (15 dic + abono prima)", "categoria": "Camilo", "entrada": 0.0, "salida": 800000.0, "hecho": False},
+        {"id": 13, "fecha": "2026-12-15", "mes": "2026-12 Diciembre", "bloque": "Dic 15 (Quincena + Prima)", "concepto": "Cuota Gerardo (50% acordado)", "categoria": "Gerardo", "entrada": 0.0, "salida": 400000.0, "hecho": False},
+        {"id": 14, "fecha": "2026-12-15", "mes": "2026-12 Diciembre", "bloque": "Dic 15 (Quincena + Prima)", "concepto": "Cuota Karen", "categoria": "Karen", "entrada": 0.0, "salida": 400000.0, "hecho": False},
+        {"id": 15, "fecha": "2026-12-15", "mes": "2026-12 Diciembre", "bloque": "Dic 15 (Quincena + Prima)", "concepto": "Apartado quincenal Gas Vanti", "categoria": "Gas / Vanti", "entrada": 0.0, "salida": 400000.0, "hecho": False},
+        {"id": 16, "fecha": "2026-12-15", "mes": "2026-12 Diciembre", "bloque": "Dic 15 (Quincena + Prima)", "concepto": "Cuota Sistecrédito", "categoria": "Sistecrédito", "entrada": 0.0, "salida": 276900.0, "hecho": False},
+        {"id": 17, "fecha": "2026-12-15", "mes": "2026-12 Diciembre", "bloque": "Dic 15 (Quincena + Prima)", "concepto": "Factura Internet", "categoria": "Internet", "entrada": 0.0, "salida": 59000.0, "hecho": False},
+        {"id": 18, "fecha": "2026-12-21", "mes": "2026-12 Diciembre", "bloque": "Dic 16-31 (Cierre Año)", "concepto": "Cuota semanal Nicolás (Sem 3)", "categoria": "Nicolás", "entrada": 0.0, "salida": 300000.0, "hecho": False},
+        {"id": 19, "fecha": "2026-12-28", "mes": "2026-12 Diciembre", "bloque": "Dic 16-31 (Cierre Año)", "concepto": "Cuota semanal Nicolás (Sem 4)", "categoria": "Nicolás", "entrada": 0.0, "salida": 300000.0, "hecho": False},
+        {"id": 20, "fecha": "2026-12-30", "mes": "2026-12 Diciembre", "bloque": "Dic 16-31 (Cierre Año)", "concepto": "Cuota Gerardo (50% acordado)", "categoria": "Gerardo", "entrada": 0.0, "salida": 400000.0, "hecho": False},
+        {"id": 21, "fecha": "2026-12-31", "mes": "2026-12 Diciembre", "bloque": "Dic 16-31 (Cierre Año)", "concepto": "Salario fin de mes", "categoria": "Caja / Ingresos", "entrada": 1100000.0, "salida": 0.0, "hecho": False},
+        {"id": 22, "fecha": "2026-12-31", "mes": "2026-12 Diciembre", "bloque": "Dic 16-31 (Cierre Año)", "concepto": "Cuota Camilo (quincenal)", "categoria": "Camilo", "entrada": 0.0, "salida": 400000.0, "hecho": False},
+        {"id": 23, "fecha": "2026-12-31", "mes": "2026-12 Diciembre", "bloque": "Dic 16-31 (Cierre Año)", "concepto": "Apartado quincenal Gas Vanti", "categoria": "Gas / Vanti", "entrada": 0.0, "salida": 400000.0, "hecho": False},
+        {"id": 24, "fecha": "2026-12-31", "mes": "2026-12 Diciembre", "bloque": "Dic 16-31 (Cierre Año)", "concepto": "Brayan (Cuota 1 de 3)", "categoria": "Brayan", "entrada": 0.0, "salida": 333333.0, "hecho": False},
 
-for mov in st.session_state.movimientos:
-  if mov["hecho"]:
-    saldo_acumulado += mov["entrada"] - mov["salida"]
+        # --- ENERO 2027 ---
+        {"id": 25, "fecha": "2027-01-04", "mes": "2027-01 Enero", "bloque": "Ene 1-15 (1.ª Quincena)", "concepto": "Cuota semanal Nicolás (Sem 5)", "categoria": "Nicolás", "entrada": 0.0, "salida": 300000.0, "hecho": False},
+        {"id": 26, "fecha": "2027-01-11", "mes": "2027-01 Enero", "bloque": "Ene 1-15 (1.ª Quincena)", "concepto": "Cuota semanal Nicolás (Sem 6 - Cierre)", "categoria": "Nicolás", "entrada": 0.0, "salida": 300000.0, "hecho": False},
+        {"id": 27, "fecha": "2027-01-15", "mes": "2027-01 Enero", "bloque": "Ene 1-15 (1.ª Quincena)", "concepto": "Salario 1.ª quincena enero", "categoria": "Caja / Ingresos", "entrada": 1100000.0, "salida": 0.0, "hecho": False},
+        {"id": 28, "fecha": "2027-01-15", "mes": "2027-01 Enero", "bloque": "Ene 1-15 (1.ª Quincena)", "concepto": "Cuota Camilo (15 ene)", "categoria": "Camilo", "entrada": 0.0, "salida": 400000.0, "hecho": False},
+        {"id": 29, "fecha": "2027-01-15", "mes": "2027-01 Enero", "bloque": "Ene 1-15 (1.ª Quincena)", "concepto": "Brayan (Cuota 2 de 3)", "categoria": "Brayan", "entrada": 0.0, "salida": 333333.0, "hecho": False},
+        {"id": 30, "fecha": "2027-01-15", "mes": "2027-01 Enero", "bloque": "Ene 1-15 (1.ª Quincena)", "concepto": "Cuota Sistecrédito", "categoria": "Sistecrédito", "entrada": 0.0, "salida": 276900.0, "hecho": False},
+        {"id": 31, "fecha": "2027-01-15", "mes": "2027-01 Enero", "bloque": "Ene 1-15 (1.ª Quincena)", "concepto": "Factura Internet", "categoria": "Internet", "entrada": 0.0, "salida": 59000.0, "hecho": False},
+        {"id": 32, "fecha": "2027-01-20", "mes": "2027-01 Enero", "bloque": "Ene 16-31 (2.ª Quincena)", "concepto": "Brayan (Cuota 3 de 3 - Final)", "categoria": "Brayan", "entrada": 0.0, "salida": 333334.0, "hecho": False},
+        {"id": 33, "fecha": "2027-01-31", "mes": "2027-01 Enero", "bloque": "Ene 16-31 (2.ª Quincena)", "concepto": "Salario 2.ª quincena enero", "categoria": "Caja / Ingresos", "entrada": 1100000.0, "salida": 0.0, "hecho": False},
+        {"id": 34, "fecha": "2027-01-31", "mes": "2027-01 Enero", "bloque": "Ene 16-31 (2.ª Quincena)", "concepto": "Cuota Camilo (31 ene)", "categoria": "Camilo", "entrada": 0.0, "salida": 400000.0, "hecho": False},
+        {"id": 35, "fecha": "2027-01-31", "mes": "2027-01 Enero", "bloque": "Ene 16-31 (2.ª Quincena)", "concepto": "Recibo / apartado Gas Vanti", "categoria": "Gas / Vanti", "entrada": 0.0, "salida": 600000.0, "hecho": False},
+    ]
 
-  tabla_calculada.append({
-      "id": mov["id"],
-      "Fecha": mov["fecha"],
-      "Quincena": mov["quincena"],
-      "Concepto": mov["concepto"],
-      "Tipo": mov["tipo"],
-      "Entrada": mov["entrada"],
-      "Salida": mov["salida"],
-      "Saldo Restante": saldo_acumulado,
-      "Hecho": mov["hecho"],
-  })
+df_mov = pd.DataFrame(st.session_state.movimientos_v2)
 
-# -------------------------------------------------------------
-# PANEL SUPERIOR FIJO (STICKY) CON MÉTRICAS
-# -------------------------------------------------------------
-st.markdown('<div class="sticky-panel">', unsafe_allow_html=True)
-col_m1, col_m2, col_m3 = st.columns(3)
-with col_m1:
-  st.markdown(
-      f"""
-        <div class="card-resumen">
-            <h4 style="color:#6A1B9A; margin:0; font-size: 1rem;">💰 Saldo Actual en Caja</h4>
-            <h2 style="color:#4A148C; margin:5px 0 0 0; font-size: 1.6rem; font-weight: 900;">{formato_COP(saldo_acumulado)}</h2>
-        </div>
-    """,
-      unsafe_allow_html=True,
-  )
-with col_m2:
-  st.markdown(
-      f"""
-        <div class="card-resumen">
-            <h4 style="color:#7B1FA2; margin:0; font-size: 1rem;">💳 Total Pendiente Addi</h4>
-            <h2 style="color:#8E24AA; margin:5px 0 0 0; font-size: 1.6rem; font-weight: 900;">{formato_COP(total_addi_pendiente)}</h2>
-        </div>
-    """,
-      unsafe_allow_html=True,
-  )
-with col_m3:
-  st.markdown(
-      f"""
-        <div class="card-resumen">
-            <h4 style="color:#AD1457; margin:0; font-size: 1rem;">🛍️ Total Sistecredito</h4>
-            <h2 style="color:#C2185B; margin:5px 0 0 0; font-size: 1.6rem; font-weight: 900;">{formato_COP(total_sistecredito_pendiente)}</h2>
-        </div>
-    """,
-      unsafe_allow_html=True,
-  )
-st.markdown("</div>", unsafe_allow_html=True)
+# KPIs superiores
+total_entradas_plan = df_mov["entrada"].sum()
+total_salidas_plan = df_mov["salida"].sum()
+balance_proyectado = total_entradas_plan - total_salidas_plan
+
+saldo_ejecutado = 0.0
+for m in st.session_state.movimientos_v2:
+    if m["hecho"]:
+        saldo_ejecutado += m["entrada"] - m["salida"]
+
+c1, c2, c3, c4 = st.columns(4)
+with c1:
+    st.markdown(f"<div class='card-resumen'><div>💰 Caja Ejecutada (Hecho)</div><div style='font-size:1.4rem;font-weight:900;color:#4A148C;'>{formato_cop(saldo_ejecutado)}</div></div>", unsafe_allow_html=True)
+with c2:
+    st.markdown(f"<div class='card-resumen'><div>📥 Entradas Proyectadas</div><div style='font-size:1.4rem;font-weight:900;color:#2E7D32;'>{formato_cop(total_entradas_plan)}</div></div>", unsafe_allow_html=True)
+with c3:
+    st.markdown(f"<div class='card-resumen'><div>📤 Salidas Proyectadas</div><div style='font-size:1.4rem;font-weight:900;color:#C2185B;'>{formato_cop(total_salidas_plan)}</div></div>", unsafe_allow_html=True)
+with c4:
+    st.markdown(f"<div class='card-resumen'><div>📊 Neto Proyectado</div><div style='font-size:1.4rem;font-weight:900;color:#6A1B9A;'>{formato_cop(balance_proyectado)}</div></div>", unsafe_allow_html=True)
 
 st.markdown("<br>", unsafe_allow_html=True)
 
-# FILTRO POR QUINCENA / BLOQUE Y RESUMEN DE CUENTAS
-st.markdown(
-    "<h4 style='color: #4A148C; font-weight: 800;'>🔍 Consultar Bloque /"
-    " Quincena Específica</h4>",
-    unsafe_allow_html=True,
-)
-opciones_quincenas = ["Todas las Fechas (Mes Completo)"] + list(
-    pd.DataFrame(tabla_calculada)["Quincena"].unique()
-)
-filtro_quincena = st.selectbox(
-    "Filtro", opciones_quincenas, label_visibility="collapsed"
-)
+tab1, tab2, tab3 = st.tabs(["📈 Gráficos Mensuales", "📋 Tabla Interactiva", "➕ Agregar Movimiento"])
 
-if filtro_quincena != "Todas las Fechas (Mes Completo)":
-  tabla_filtrada = [
-      item for item in tabla_calculada if item["Quincena"] == filtro_quincena
-  ]
-  # Calcular resumen de esta quincena
-  ent_q = sum(i["Entrada"] for i in tabla_filtrada)
-  sal_q = sum(i["Salida"] for i in tabla_filtrada)
-  st.markdown(
-      f"""
-        <div style="background-color: rgba(255,255,255,0.9); padding: 12px 18px; border-radius: 10px; border: 1.5px solid #AB47BC; margin: 10px 0 20px 0;">
-            <b style="color: #4A148C;">📊 Resumen de la Quincena Seleccionada:</b> 
-            Entradas: <span style="color: #2E7D32; font-weight: 700;">{formato_COP(ent_q)}</span> | 
-            Salidas: <span style="color: #C2185B; font-weight: 700;">{formato_COP(sal_q)}</span> | 
-            Neto del periodo: <span style="color: #6A1B9A; font-weight: 700;">{formato_COP(ent_q - sal_q)}</span>
-        </div>
-    """,
-      unsafe_allow_html=True,
-  )
-else:
-  tabla_filtrada = tabla_calculada
+with tab1:
+    resumen_mes = df_mov.groupby("mes", as_index=False)[["entrada", "salida"]].sum()
+    resumen_mes["neto"] = resumen_mes["entrada"] - resumen_mes["salida"]
 
-st.markdown(
-    "<h3 style='color: #4A148C; font-weight: 900; margin-bottom: 15px;'>📋 Tabla"
-    " Maestra Interactiva</h3>",
-    unsafe_allow_html=True,
-)
+    col_g1, col_g2 = st.columns(2)
+    with col_g1:
+        fig_bar = go.Figure()
+        fig_bar.add_trace(go.Bar(name="Entradas", x=resumen_mes["mes"], y=resumen_mes["entrada"], marker_color="#8E24AA"))
+        fig_bar.add_trace(go.Bar(name="Salidas", x=resumen_mes["mes"], y=resumen_mes["salida"], marker_color="#EC407A"))
+        fig_bar.update_layout(
+            title="Entradas vs. Salidas por Mes",
+            barmode="group",
+            plot_bgcolor="rgba(255,255,255,0.85)",
+            paper_bgcolor="rgba(255,255,255,0.0)",
+            height=380,
+        )
+        st.plotly_chart(fig_bar, use_container_width=True)
 
-# ENCABEZADOS DE LA TABLA
-h_cols = st.columns([1.1, 3.2, 1.4, 1.4, 1.5, 0.9])
-with h_cols[0]:
-  st.markdown("<div class='tabla-header'>Fecha</div>", unsafe_allow_html=True)
-with h_cols[1]:
-  st.markdown(
-      "<div class='tabla-header'>Concepto del Movimiento</div>",
-      unsafe_allow_html=True,
-  )
-with h_cols[2]:
-  st.markdown("<div class='tabla-header'>Entrada</div>", unsafe_allow_html=True)
-with h_cols[3]:
-  st.markdown("<div class='tabla-header'>Salida</div>", unsafe_allow_html=True)
-with h_cols[4]:
-  st.markdown(
-      "<div class='tabla-header'>Saldo Restante</div>", unsafe_allow_html=True,
-  )
-with h_cols[5]:
-  st.markdown("<div class='tabla-header'>Acción</div>", unsafe_allow_html=True)
+    with col_g2:
+        salidas_cat = df_mov[df_mov["salida"] > 0].groupby("categoria", as_index=False)["salida"].sum()
+        fig_pie = px.pie(
+            salidas_cat,
+            values="salida",
+            names="categoria",
+            hole=0.45,
+            title="Distribución de Salidas por Rubro / Persona",
+            color_discrete_sequence=px.colors.sequential.RdPu_r,
+        )
+        fig_pie.update_layout(paper_bgcolor="rgba(255,255,255,0.0)", height=380)
+        st.plotly_chart(fig_pie, use_container_width=True)
 
-# RENDERIZAR FILAS CON EDICIÓN Y GUARDADO AUTOMÁTICO
-for item in tabla_filtrada:
-  real_idx = next(
-      i
-      for i, m in enumerate(st.session_state.movimientos)
-      if m["id"] == item["id"]
-  )
-
-  cols = st.columns([1.1, 3.2, 1.4, 1.4, 1.5, 0.9])
-
-  with cols[0]:
-    st.markdown(
-        f"<div style='padding: 10px 0; font-weight: 700; font-size: 15px;'>{item['Fecha']}</div>",
-        unsafe_allow_html=True,
+    df_ord = df_mov.sort_values("fecha").copy()
+    df_ord["flujo_neto"] = df_ord["entrada"] - df_ord["salida"]
+    df_ord["saldo_acumulado"] = df_ord["flujo_neto"].cumsum()
+    fig_line = px.line(
+        df_ord,
+        x="fecha",
+        y="saldo_acumulado",
+        markers=True,
+        hover_data=["concepto", "entrada", "salida"],
+        title="Evolución del Saldo Acumulado en el Tiempo",
     )
-  with cols[1]:
-    st.markdown(
-        f"<div style='padding: 10px 0; font-weight: 600; font-size: 15px;'>{item['Concepto']}</div>",
-        unsafe_allow_html=True,
-    )
-  with cols[2]:
-    nueva_entrada = st.number_input(
-        "Entrada",
-        value=float(item["Entrada"]),
-        step=10000.0,
-        label_visibility="collapsed",
-        key=f"ent_{item['id']}",
-    )
-    if nueva_entrada != item["Entrada"]:
-      st.session_state.movimientos[real_idx]["entrada"] = nueva_entrada
-      st.rerun()
+    fig_line.update_traces(line_color="#6A1B9A", line_width=3)
+    fig_line.update_layout(plot_bgcolor="rgba(255,255,255,0.85)", paper_bgcolor="rgba(255,255,255,0.0)", height=350)
+    st.plotly_chart(fig_line, use_container_width=True)
 
-  with cols[3]:
-    nueva_salida = st.number_input(
-        "Salida",
-        value=float(item["Salida"]),
-        step=10000.0,
-        label_visibility="collapsed",
-        key=f"sal_{item['id']}",
-    )
-    if nueva_salida != item["Salida"]:
-      st.session_state.movimientos[real_idx]["salida"] = nueva_salida
-      st.rerun()
-
-  with cols[4]:
-    st.markdown(
-        f"<div style='padding: 10px 0; color: #6A1B9A; font-weight: 900; font-size: 16px;'>{formato_COP(item['Saldo Restante'])}</div>",
-        unsafe_allow_html=True,
+    st.dataframe(
+        resumen_mes.style.format({"entrada": formato_cop, "salida": formato_cop, "neto": formato_cop}),
+        use_container_width=True,
     )
 
-  with cols[5]:
-    nuevo_estado = st.checkbox(
-        "Hecho", value=item["Hecho"], key=f"chk_{item['id']}"
-    )
-    if nuevo_estado != item["Hecho"]:
-      st.session_state.movimientos[real_idx]["hecho"] = nuevo_estado
-      st.rerun()
+with tab2:
+    col_f1, col_f2 = st.columns(2)
+    with col_f1:
+        mes_sel = st.selectbox("Filtrar por mes", ["Todos"] + sorted(df_mov["mes"].unique().tolist()))
+    with col_f2:
+        bloque_sel = st.selectbox("Filtrar por bloque / fecha", ["Todos"] + df_mov["bloque"].unique().tolist())
 
-  st.markdown(
-      "<hr style='border: 0.8px solid #D1C4E9; margin: 4px 0;'>",
-      unsafe_allow_html=True,
-  )
+    vista = st.session_state.movimientos_v2
+    if mes_sel != "Todos":
+        vista = [m for m in vista if m["mes"] == mes_sel]
+    if bloque_sel != "Todos":
+        vista = [m for m in vista if m["bloque"] == bloque_sel]
+
+    h_cols = st.columns([1.2, 3.3, 1.4, 1.4, 0.9])
+    headers = ["Fecha", "Concepto", "Entrada", "Salida", "Hecho"]
+    for col, h in zip(h_cols, headers):
+        col.markdown(f"<div class='tabla-header'>{h}</div>", unsafe_allow_html=True)
+
+    for item in vista:
+        real_idx = next(i for i, m in enumerate(st.session_state.movimientos_v2) if m["id"] == item["id"])
+        cols = st.columns([1.2, 3.3, 1.4, 1.4, 0.9])
+        cols[0].write(item["fecha"])
+        cols[1].write(f"**{item['concepto']}** ({item['categoria']})")
+
+        n_ent = cols[2].number_input("Ent", value=float(item["entrada"]), step=10000.0, label_visibility="collapsed", key=f"v2_ent_{item['id']}")
+        if n_ent != item["entrada"]:
+            st.session_state.movimientos_v2[real_idx]["entrada"] = n_ent
+            st.rerun()
+
+        n_sal = cols[3].number_input("Sal", value=float(item["salida"]), step=10000.0, label_visibility="collapsed", key=f"v2_sal_{item['id']}")
+        if n_sal != item["salida"]:
+            st.session_state.movimientos_v2[real_idx]["salida"] = n_sal
+            st.rerun()
+
+        n_chk = cols[4].checkbox("Hecho", value=item["hecho"], key=f"v2_chk_{item['id']}")
+        if n_chk != item["hecho"]:
+            st.session_state.movimientos_v2[real_idx]["hecho"] = n_chk
+            st.rerun()
+
+    csv_data = pd.DataFrame(st.session_state.movimientos_v2).to_csv(index=False).encode("utf-8-sig")
+    st.download_button("⬇️ Descargar CSV para abrir en Excel", data=csv_data, file_name="finanzas_tatis_2026_2027.csv", mime="text/csv")
+
+with tab3:
+    with st.form("form_nuevo_mov"):
+        st.markdown("### Registrar nuevo ingreso o pago")
+        f_fecha = st.text_input("Fecha (AAAA-MM-DD)", value="2026-12-05")
+        f_mes = st.selectbox("Mes", ["2026-11 Noviembre", "2026-12 Diciembre", "2027-01 Enero", "2027-02 Febrero"])
+        f_bloque = st.text_input("Bloque / Quincena", value="Dic 1-14 (Viaje / Semanal)")
+        f_concepto = st.text_input("Concepto", placeholder="Ej. Torta cumpleaños mamá / Abono extra Camilo")
+        f_cat = st.selectbox("Categoría", ["Camilo", "Nicolás", "Brayan", "Gerardo", "Karen", "Gas / Vanti", "TC Bancolombia", "Viaje San Andrés", "Sistecrédito", "Internet", "Caja / Ingresos", "Otros"])
+        c_a, c_b = st.columns(2)
+        f_ent = c_a.number_input("Entrada ($)", min_value=0.0, step=10000.0, value=0.0)
+        f_sal = c_b.number_input("Salida ($)", min_value=0.0, step=10000.0, value=0.0)
+        enviado = st.form_submit_button("Guardar movimiento")
+        if enviado and f_concepto.strip():
+            nuevo_id = max(m["id"] for m in st.session_state.movimientos_v2) + 1
+            st.session_state.movimientos_v2.append({
+                "id": nuevo_id,
+                "fecha": f_fecha,
+                "mes": f_mes,
+                "bloque": f_bloque,
+                "concepto": f_concepto.strip(),
+                "categoria": f_cat,
+                "entrada": float(f_ent),
+                "salida": float(f_sal),
+                "hecho": False,
+            })
+            st.success("Movimiento agregado. Ve a la pestaña 'Tabla Interactiva' o 'Gráficos Mensuales'.")
+            st.rerun()
